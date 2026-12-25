@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Password Strength Checker</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Subtle animated gradient backdrop & custom glassmorphism */
+    body {
+      background: radial-gradient(circle at 15% 20%, rgba(56, 189, 248, 0.16), transparent 40%),
+                  radial-gradient(circle at 85% 15%, rgba(168, 85, 247, 0.16), transparent 42%),
+                  radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.12), transparent 45%),
+                  #090d16;
+      min-height: 100vh;
+    }
+
+    .glass-card {
+      background: rgba(15, 23, 42, 0.68);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      box-shadow: 0 24px 64px -16px rgba(0, 0, 0, 0.6);
+    }
+
+    .strength-bar-fill {
+      transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1), background-color 320ms ease;
+    }
+
+    /* Custom range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(148, 163, 184, 0.25);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      cursor: pointer;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
+      transition: transform 150ms ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      cursor: pointer;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22);
+    }
+  </style>
+</head>
+<body class="text-slate-100 font-sans antialiased flex items-center justify-center p-4 sm:p-6">
+  <!-- Main Responsive Container -->
+  <main class="w-full max-w-2xl mx-auto">
+    <!-- Header Section -->
+    <header class="text-center mb-6 sm:mb-8">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-xs font-medium mb-4">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
+        <span>100% Local &amp; Private • Zero Data Leaves Your Browser</span>
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-white via-sky-100 to-slate-300 bg-clip-text text-transparent">
+        Password Strength Checker
+      </h1>
+      <p class="text-slate-400 text-sm sm:text-base mt-2 max-w-lg mx-auto">
+        Analyze entropy, detect weak patterns, estimate crack time, and generate cryptographically secure passwords instantly.
+      </p>
+    </header>
+
+    <!-- Primary Glass Card -->
+    <section class="glass-card rounded-3xl p-5 sm:p-7 space-y-6">
+      <!-- Password Input Field + Actions -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <label for="passwordInput" class="text-sm font-medium text-slate-300">
+            Enter or generate a password
+          </label>
+          <button
+            id="clearBtn"
+            type="button"
+            class="text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors hidden"
+          >
+            Clear
+          </button>
+        </div>
+
+        <div class="relative flex items-center">
+          <input
+            id="passwordInput"
+            type="password"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Type your password to test..."
+            aria-describedby="strengthLabel crackTimeValue"
+            class="w-full rounded-2xl bg-slate-950/75 border border-slate-700/70 focus:border-sky-400 focus:ring-2 focus:ring-sky-400/25 text-slate-100 placeholder-slate-500 font-mono text-base sm:text-lg py-3.5 pl-4 pr-24 outline-none transition-all"
+          />
+          <div class="absolute right-2 flex items-center gap-1">
+            <!-- Show/Hide Toggle -->
+            <button
+              id="toggleVisibilityBtn"
+              type="button"
+              aria-label="Show password"
+              title="Show password"
+              class="p-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors"
+            >
+              <svg id="eyeIcon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+              <svg id="eyeOffIcon" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/>
+                <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/>
+                <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/>
+                <line x1="2" x2="22" y1="2" y2="22"/>
+              </svg>
+            </button>
+            <!-- Copy Button -->
+            <button
+              id="copyBtn"
+              type="button"
+              aria-label="Copy password to clipboard"
+              title="Copy password"
+              class="p-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors"
+            >
+              <svg id="copyIcon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+              </svg>
+              <svg id="checkCopyIcon" class="w-5 h-5 text-emerald-400 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <!-- Inline Feedback Banner (for copy & warnings) -->
+        <p id="statusToast" class="text-xs text-emerald-400 mt-2 h-4 transition-opacity opacity-0" role="status" aria-live="polite"></p>
+      </div>
+
+      <!-- Strength Meter & Metrics -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Strength</span>
+            <span id="strengthLabel" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700/70">
+              Waiting for input
+            </span>
+          </div>
+          <div class="text-sm font-mono font-semibold text-slate-200">
+            <span id="scoreValue">0</span><span class="text-slate-500"> / 100</span>
+          </div>
+        </div>
+
+        <!-- Smooth Progress Bar -->
+        <div class="w-full h-3 rounded-full bg-slate-800/90 overflow-hidden border border-slate-700/50">
+          <div id="strengthBar" class="strength-bar-fill h-full rounded-full w-0 bg-slate-500"></div>
+        </div>
+
+        <!-- Entropy & Estimated Crack Time Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div class="rounded-2xl bg-slate-900/65 border border-slate-800 p-3.5 flex items-center justify-between">
+            <div>
+              <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Est. Crack Time</p>
+              <p id="crackTimeValue" class="text-sm sm:text-base font-semibold text-slate-100 mt-0.5">—</p>
+            </div>
+            <div class="p-2 rounded-xl bg-slate-800/80 text-sky-400">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="12 6 12 12 16 14"/>
+              </svg>
+            </div>
+          </div>
+          <div class="rounded-2xl bg-slate-900/65 border border-slate-800 p-3.5 flex items-center justify-between">
+            <div>
+              <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Entropy</p>
+              <p id="entropyValue" class="text-sm sm:text-base font-mono font-semibold text-slate-100 mt-0.5">0 bits</p>
+            </div>
+            <div class="p-2 rounded-xl bg-slate-800/80 text-violet-400">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Requirements Checklist -->
+      <div class="border-t border-slate-800/80 pt-5">
+        <h2 class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-3">
+          Security Requirements
+        </h2>
+        <ul id="requirementsList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
+          <!-- Populated & updated dynamically via JS -->
+        </ul>
+      </div>
+
+      <!-- Built-in Strong Password Generator -->
+      <div class="border-t border-slate-800/80 pt-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-100">Strong Password Generator</h2>
+            <p class="text-xs text-slate-400">Uses Web Crypto API for unbiased randomness.</p>
+          </div>
+          <button
+            id="generateBtn"
+            type="button"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 active:scale-[0.98] text-white text-sm font-semibold shadow-lg shadow-sky-500/20 transition-all"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+              <path d="M21 3v5h-5"/>
+            </svg>
+            Generate Strong Password
+          </button>
+        </div>
+
+        <!-- Length Slider -->
+        <div class="rounded-2xl bg-slate-900/60 border border-slate-800 p-4 space-y-4">
+          <div class="flex items-center justify-between">
+            <label for="lengthSlider" class="text-xs font-medium text-slate-300">Password Length</label>
+            <span id="lengthDisplay" class="font-mono text-sm font-semibold text-sky-400 bg-sky-500/10 border border-sky-500/20 px-2 py-0.5 rounded-lg">16</span>
+          </div>
+          <input id="lengthSlider" type="range" min="8" max="40" value="16" class="w-full" />
+
+          <!-- Character Type Checkboxes -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none p-2 rounded-xl bg-slate-800/50 border border-slate-700/50 hover:border-slate-600 transition-colors">
+              <input id="optUpper" type="checkbox" checked class="accent-sky-400 rounded" />
+              <span>Uppercase (A-Z)</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none p-2 rounded-xl bg-slate-800/50 border border-slate-700/50 hover:border-slate-600 transition-colors">
+              <input id="optLower" type="checkbox" checked class="accent-sky-400 rounded" />
+              <span>Lowercase (a-z)</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none p-2 rounded-xl bg-slate-800/50 border border-slate-700/50 hover:border-slate-600 transition-colors">
+              <input id="optNumbers" type="checkbox" checked class="accent-sky-400 rounded" />
+              <span>Numbers (0-9)</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none p-2 rounded-xl bg-slate-800/50 border border-slate-700/50 hover:border-slate-600 transition-colors">
+              <input id="optSymbols" type="checkbox" checked class="accent-sky-400 rounded" />
+              <span>Symbols (!@#)</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer Note -->
+    <footer class="text-center text-xs text-slate-500 mt-5">
+      Crack time estimate assumes an offline brute-force rate of 10 billion guesses/second.
+    </footer>
+  </main>
+
+  <script>
+    // DOM Element References
+    const passwordInput = document.getElementById('passwordInput');
+    const toggleVisibilityBtn = document.getElementById('toggleVisibilityBtn');
+    const eyeIcon = document.getElementById('eyeIcon');
+    const eyeOffIcon = document.getElementById('eyeOffIcon');
+    const copyBtn = document.getElementById('copyBtn');
+    const copyIcon = document.getElementById('copyIcon');
+    const checkCopyIcon = document.getElementById('checkCopyIcon');
+    const clearBtn = document.getElementById('clearBtn');
+    const statusToast = document.getElementById('statusToast');
+    const strengthLabel = document.getElementById('strengthLabel');
+    const scoreValue = document.getElementById('scoreValue');
+    const strengthBar = document.getElementById('strengthBar');
+    const crackTimeValue = document.getElementById('crackTimeValue');
+    const entropyValue = document.getElementById('entropyValue');
+    const requirementsList = document.getElementById('requirementsList');
+    const generateBtn = document.getElementById('generateBtn');
+    const lengthSlider = document.getElementById('lengthSlider');
+    const lengthDisplay = document.getElementById('lengthDisplay');
+    const optUpper = document.getElementById('optUpper');
+    const optLower = document.getElementById('optLower');
+    const optNumbers = document.getElementById('optNumbers');
+    const optSymbols = document.getElementById('optSymbols');
+
+    // Common weak words & sequences to penalize
+    const COMMON_WEAK_PATTERNS = [
+      'password', 'qwerty', '123456', '12345', '1234', 'admin', 'letmein',
+      'welcome', 'monkey', 'dragon', 'abc123', 'iloveyou', 'football', 'master',
+      'sunshine', 'princess', 'passw0rd', 'p@ssword', 'qwerty123'
+    ];
+
+    const CHARSETS = {
+      upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+      lower: 'abcdefghijklmnopqrstuvwxyz',
+      numbers: '0123456789',
+      symbols: '!@#$%^&*()-_=+[]{};:,.<>?'
+    };
+
+    let toastTimer = null;
+
+    /**
+     * Show a brief non-blocking status message below the password field.
+     */
+    function showToast(message, isError = false) {
+      statusToast.textContent = message;
+      statusToast.className = `text-xs mt-2 h-4 transition-opacity opacity-100 ${
+        isError ? 'text-rose-400' : 'text-emerald-400'
+      }`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        statusToast.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    /**
+     * Detect repeated characters (e.g., "aaa") or sequential patterns (e.g., "123", "abc")
+     * or common weak dictionary strings.
+     */
+    function hasWeakPattern(pwd) {
+      if (!pwd) return false;
+      const lower = pwd.toLowerCase();
+
+      // Check common weak words
+      if (COMMON_WEAK_PATTERNS.some((w) => lower.includes(w))) {
+        return true;
+      }
+
+      // Check 3+ identical consecutive chars (e.g., "aaa", "111")
+      if (/(.)\1{2,}/.test(pwd)) {
+        return true;
+      }
+
+      // Check ascending/descending runs of length 3 (e.g., "abc", "789", "cba")
+      for (let i = 0; i < lower.length - 2; i++) {
+        const a = lower.charCodeAt(i);
+        const b = lower.charCodeAt(i + 1);
+        const c = lower.charCodeAt(i + 2);
+        if ((b - a === 1 && c - b === 1) || (a - b === 1 && b - c === 1)) {
+          return true;
+        }
+      }
+
+      return false;
+    }
+
+    /**
+     * Estimate password entropy in bits based on active character pool size.
+     */
+    function calculateEntropy(pwd) {
+      if (!pwd) return 0;
+      let pool = 0;
+      if (/[a-z]/.test(pwd)) pool += 26;
+      if (/[A-Z]/.test(pwd)) pool += 26;
+      if (/[0-9]/.test(pwd)) pool += 10;
+      if (/[^A-Za-z0-9]/.test(pwd)) pool += 32;
+      if (pool === 0) return 0;
+
+      let entropy = pwd.length * Math.log2(pool);
+
+      // Penalize weak patterns or very low unique character ratio
+      const uniqueRatio = new Set(pwd).size / pwd.length;
+      if (hasWeakPattern(pwd)) entropy *= 0.65;
+      if (uniqueRatio < 0.6) entropy *= 0.8;
+
+      return Math.max(0, Math.round(entropy));
+    }
+
+    /**
+     * Convert entropy bits into a human-readable estimated crack time.
+     * Assumes 10^10 (10 billion) offline guesses per second.
+     */
+    function formatCrackTime(entropyBits) {
+      if (entropyBits <= 0) return '—';
+      const guessesPerSecond = 1e10;
+      const seconds = Math.pow(2, entropyBits) / guessesPerSecond;
+
+      if (seconds < 1) return 'Instant';
+      if (seconds < 60) return `${Math.round(seconds)} seconds`;
+      const minutes = seconds / 60;
+      if (minutes < 60) return `${Math.round(minutes)} minutes`;
+      const hours = minutes / 60;
+      if (hours < 24) return `${Math.round(hours)} hours`;
+      const days = hours / 24;
+      if (days < 30) return `${Math.round(days)} days`;
+      const months = days / 30.44;
+      if (months < 12) return `${Math.round(months)} months`;
+      const years = days / 365.25;
+      if (years < 100) return `${Math.round(years)} years`;
+      if (years < 1000) return `${Math.round(years)} years`;
+      if (years < 1e6) return `${Math.round(years / 1000)}k years`;
+      if (years < 1e9) return `${Math.round(years / 1e6)}M years`;
+      if (years < 1e12) return `${Math.round(years / 1e9)}B years`;
+      return 'Centuries+';
+    }
+
+    /**
+     * Evaluate password requirements, compute a 0-100 score, and return strength metadata.
+     */
+    function evaluatePassword(pwd) {
+      const checks = [
+        { id: 'len8', label: 'At least 8 characters (bonus for 12+)', passed: pwd.length >= 8, bonus: pwd.length >= 12 },
+        { id: 'upper', label: 'Uppercase letter (A-Z)', passed: /[A-Z]/.test(pwd) },
+        { id: 'lower', label: 'Lowercase letter (a-z)', passed: /[a-z]/.test(pwd) },
+        { id: 'num', label: 'Number (0-9)', passed: /[0->
